@@ -1,18 +1,22 @@
-# Diablo IV 巅峰盘优化器
+# Diablo IV Paragon Optimizer
 
-**[打开网页版，无需安装](https://paragon-forge-d4.doujiang.chatgpt.site)** · [网页源码和模型范围](web/README.md)
+**English** · [简体中文](README.zh-CN.md)
 
-## 命令行版
+**[Open Paragon Forge](https://paragon-forge-d4.doujiang.chatgpt.site)** · [Web app source and model details](web/README.md)
 
-把 Maxroll 攻略或 D4Planner 链接交给命令行工具，选择配装阶段和能接受的属性损失，得到一张完整巅峰盘图及逐盘改点清单。无需登录。支持 Windows、macOS 和 Linux 上的 Python 命令行，开发时使用 Python 3.12。
+Paste a public Maxroll build link, choose how much defense to keep, and compare the original and optimized boards. The web app starts in English. Select **中文** in the top right to switch to Simplified Chinese. Your browser remembers your choice.
 
-**先看看结果**　[连锁闪电法师](maps/chain-lightning.svg) · [旋风斩野蛮人 小幅让防](maps/balanced.svg) · [保留防御](maps/safe.svg) · [进攻优先](maps/attack.svg)
+## Command-line optimizer
 
-金色为选中节点，紫色为雕文孔，青色为连接门。标题列出盘名或编号、雕文、顺时针旋转角度和已选格数。图已按最终方向旋转。
+Use the Python CLI for a broader search. It reads a Maxroll guide or D4Planner link, lets you select a build profile and stat limits, and generates a full board diagram and a list of changes for each board. No login is required. The examples use Python 3.12 on macOS, Linux, or Windows.
 
-## 从网上找一套方案
+**Example boards** · [Chain Lightning Sorcerer](maps/chain-lightning.svg) · Whirlwind Barbarian [Balanced](maps/balanced.svg) / [Keep defenses](maps/safe.svg) / [Max damage](maps/attack.svg)
 
-下载仓库或运行以下命令。Windows 可将第四行改为 `.venv\Scripts\Activate.ps1`，创建环境时也可以用 `py -3.12` 代替 `python3`。
+Gold marks allocated nodes, purple marks glyph sockets, and teal marks gates. Each board is shown in its final orientation. Its heading gives the name or ID, glyph, clockwise rotation, and allocated node count.
+
+## Try a Maxroll build
+
+Clone the repository and install the dependencies. In Windows PowerShell, use `py -3.12` in place of `python3` and activate the environment with `.venv\Scripts\Activate.ps1`.
 
 ```sh
 git clone https://github.com/DouJiangTer/Diablo_Paragon_Optimizor.git
@@ -22,52 +26,68 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-先列出配装变体，再选一个阶段。URL 加引号可以保留 #3 这样的编号。
+List the available profiles, then run the optimizer for the one you want. Quote the URL to preserve profile numbers such as `#3`.
 
 ```sh
 python paragon.py "https://maxroll.gg/d4/build-guides/chain-lightning-sorcerer-guide" --list
 python paragon.py "https://maxroll.gg/d4/planner/ch90md06#3" --defense-pp 1.5 --out results/chain
 ```
 
-在浏览器里打开 `results/chain.svg`。同目录的 JSON 包含原始和新位置、雕文、节点增删和属性变化。节点编号为未旋转的 21 列网格，从 0 开始。位置为 [x, y, 顺时针 90° 次数]。计算在本机运行，不会修改原作者的方案。
+Open `results/chain.svg` in your browser. The JSON file beside it lists the original and new board positions, glyphs, added and removed nodes, and stat changes. Node IDs count from zero on the unrotated 21-column grid. Positions use `[x, y, clockwise quarter-turns]`. The search runs locally and leaves the author's build unchanged.
 
-连锁闪电 Endgame 示例在 346 格内获得了 **10 点智力**，护甲和全元素抗性加成各少 1.5 个百分点，生命与其余核心属性不变。换成自己的链接后请先确认终端打印的职业、阶段和格数。网站更新、版本差异和限时搜索都会影响结果。
+In the Chain Lightning Endgame example, the optimizer gained **10 Intelligence** within 346 allocated cells. Armor and resistance bonuses each fell by 1.5 percentage points. Life and all other core stats stayed the same. When using your own link, check the class, profile, and cell count printed in the terminal. Results can vary with game data, guide updates, and search time.
 
-### 常用选项
+### Common options
 
-| 参数 | 用途 |
+| Option | Effect |
 |---|---|
-| `--profile 3 --step 2` | 从 0 开始编号。profile 覆盖网址片段，step 默认最后一步 |
-| `--seconds 60` | 求解时间上限，默认 20 秒。0 跳过搜索，通用模式输出原盘，专用模式输出已保存方案 |
-| `--defense-pp 1.5` | 通用模式下，生命、护甲、全抗加成各自最多下降 1.5 个百分点，默认 0 |
-| `--trade 5` | 每项副属性最多让出 5 点，默认 0。请在游戏中核对稀有节点门槛 |
-| `--glyph-weight 2` | 每增加 1 点可转换的雕文范围属性折算为 2 点主属性，默认 1。设为 0 只追求主属性 |
-| `--lock-layout` | 保留原门、方向与盘面连接 |
-| `--mode general` | 强制用通用评分，便于对照 |
-| `--game data.json` | 指定本地 Maxroll 游戏数据文件。链接也可替换为已保存的规划器 HTML 或含 profiles 的 JSON |
+| `--profile 3 --step 2` | Both indices start at zero. The profile overrides the URL fragment. The step defaults to the last one. |
+| `--seconds 60` | Set the search limit in seconds. The default is 20. Zero returns the original boards in general mode or a saved preset in Whirlwind mode. |
+| `--defense-pp 1.5` | In general mode, allow each bonus to life, armor, and all resistance to drop by up to 1.5 percentage points. Default 0. |
+| `--trade 5` | Allow a loss of up to 5 points per secondary stat. Default 0. Check rare node thresholds in game. |
+| `--glyph-weight 2` | Count each extra scaling stat point in glyph range as two main stat points. Default 1. Use 0 to prioritize the main stat alone. |
+| `--lock-layout` | Preserve the original gates, orientations, and connections. |
+| `--mode general` | Force general scoring for comparison. |
+| `--game data.json` | Load local Maxroll game data. The build URL can also be replaced by saved planner HTML or JSON containing `profiles`. |
 
-## 两种评分方式
+## How scoring works
 
-**通用模式**按输入方案读取职业、点数、盘面、雕文及等级。CP-SAT 在总格数不变的条件下搜索普通节点、门、连接和旋转，并可互换按范围属性增伤的雕文。保留原盘组、雕文集合、稀有及传奇节点。强化节点的雕文固定在原盘。允许让防时仅移除雕文范围外、单属性的生命、护甲、全抗魔法节点。每枚雕文的相关范围属性至少维持原值。求解后独立检查各盘连通、门双向匹配、预算和属性下限。
+### General mode
 
-目标是主属性增量加上加权雕文覆盖增量，同分时倾向少改点。主属性按起始盘上方节点识别。雕文覆盖按原始属性点估算，未模拟各技能伤害、装备、附加属性门槛变化和触发循环，**不能把通用评分当作 DPS 增幅**。当前支持 21×21、1 至 5 盘、树形连接、每盘有 46 级以上雕文且半径为 5 的成型方案。已在线验证野蛮人和法师，其他职业仍需更多样本。旧版、缺失节点、私有页面和其他网站可能无法导入。
+The CLI reads the class, point budget, boards, glyphs, and levels. CP-SAT searches normal nodes, gates, connections, rotations, and placements for glyphs that scale with stats in range. The board set, glyph set, rare nodes, and legendary nodes stay fixed. Glyphs that boost nodes stay on their original boards.
 
-**旋风斩专用模式**在版本、职业、原盘点法和雕文匹配 [Push 基准](https://maxroll.gg/d4/planner/n42m2s0u#3) 时自动启用。默认假设装备、技能和战斗场景与原攻略一致，不会从装备反推伤害。可用 23 枚雕文，先对 126 组附加盘做属性上界筛查，当前防御约束下仅原盘组通过。再用 CP-SAT 搜索并做非线性复评。结果相对原始 Push。
+When you allow defense losses, only single-stat magic nodes outside glyph range that grant life, armor, or all resistance can be removed for that purpose. Each glyph retains at least its original relevant stats in range. The validator checks connectivity, paired gates, the point budget, and stat floors after the search.
+
+The score combines main stat gain with weighted gains in glyph coverage. Ties favor fewer edits. The node above the starting point identifies the main stat. Coverage uses raw stat points. **The general CLI score does not measure DPS.** It omits skill damage, equipment effects, changes to bonus thresholds, and proc timing.
+
+Supported builds use one to five 21×21 boards connected as a tree, each with a socketed level 46+ glyph of radius 5. Live imports have been tested with Barbarian and Sorcerer builds. Other classes need more testing. Older builds, missing nodes, private pages, and links from other sites may fail to import.
+
+### Whirlwind mode
+
+The CLI automatically selects this mode when the game version, class, original nodes, and glyphs match the [Whirlwind Push baseline](https://maxroll.gg/d4/planner/n42m2s0u#3). It assumes the guide's gear, skills, and combat conditions. It does not infer damage from imported equipment.
+
+The model considers 23 glyphs and screens 126 board combinations using upper bounds on protected stats. Only the original board set passes the current defense constraints. CP-SAT searches the remaining choices, then a nonlinear damage model evaluates the result against the original Push build.
 
 ```sh
 python paragon.py "https://maxroll.gg/d4/planner/n42m2s0u#3" --preset balanced --seconds 30 --out results/push
 python optimizer.py --preset attack --out results/offline
 ```
 
-第二条可离线复算内置方案。可选 safe、balanced、attack 三档。压制充能有效覆盖率用 `--charge` 指定，范围 0 到 1，默认 1。伤害模型以 Maxroll 与 [InfinityTools](https://tools.infinitybuilds.gg/zh/damage) 参数校准，两种力量系数分别为 0.0008 和 0.001111。假设近距精英、满暴、狂暴、易伤、双手锤，每两只尘魔合计一次有效命中，尘魔继承锤伤。命中频率和覆盖率未经实战测量。两项输出来自同一模型，均为估算。
+The second command evaluates a saved preset offline. Choose `safe`, `balanced`, or `attack`. Set effective Overpower charge uptime with `--charge` from 0 to 1. The default is 1.
 
-## 复核与贡献
+The model uses Strength coefficients of 0.0008 and 0.001111 calibrated against Maxroll and [InfinityTools](https://tools.infinitybuilds.gg/zh/damage). Both estimates use the same assumptions, including a close Vulnerable elite, guaranteed critical strikes, Berserking, a two-handed mace, one effective hit per two Dust Devils, and Dust Devils inheriting mace damage bonuses. Hit frequency and uptime have not been measured in game.
+
+## Verification and contributions
 
 ```sh
 python -m unittest -v
 python paragon.py "https://maxroll.gg/d4/planner/brbo0yn9#3" --out results/spear
 ```
 
-`OPTIMAL` 仅表示当前模型和约束的目标已求到最优。`FEASIBLE` 为限时可行解。通用模式的 `timeout_original` 表示保留原方案。完整游戏数据首次从 [Maxroll 数据源](https://assets-ng.maxroll.gg/d4-tools/game/data.min.json?97bdaa07) 读取并缓存在 .cache，测试版本 3.3.0.74415。网页结构发生改变时，可提交公开链接、profile、step 和报错，不要上传账号信息或私有存档。
+- `OPTIMAL` means the solver proved optimality for its current objective and constraints.
+- `FEASIBLE` means it found a valid solution within the time limit.
+- `timeout_original` means general mode kept the original build.
 
-社区工具，与 Blizzard、Maxroll 和 InfinityTools 无隶属关系。代码沿用仓库的 [MIT 许可](LICENSE)。游戏名称、第三方内容及其权利归各自所有者。
+The first run downloads [Maxroll game data](https://assets-ng.maxroll.gg/d4-tools/game/data.min.json?97bdaa07) into `.cache`. The tested version is 3.3.0.74415. If a page stops importing, please share a public URL, profile, step, and error message. Leave out account details and private saves.
+
+This community project is independent of Blizzard, Maxroll, and InfinityTools. The code is available under the [MIT License](LICENSE). Game names and third-party content belong to their respective owners.

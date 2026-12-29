@@ -1,9 +1,20 @@
 # Paragon Forge
 
-[在线使用](https://paragon-forge-d4.doujiang.chatgpt.site) · 使用 Node.js 22，运行 `npm ci` 和 `npm run dev`。生产构建使用 `npm run build` 和 `npm start`。线上采用 Vinext Worker，此目录使用同一份页面、引擎和 API 路由，提供 Next.js 本地运行入口。
+**English** · [简体中文](README.zh-CN.md)
 
-服务端只读取公开的 Maxroll D4Planner 和攻略地址，返回巅峰盘字段。浏览器根据 3.3.0.74415 数据进行计算。三套内置示例在网络不可用时可作为快照使用。原始链接、所选目标、节点与差异可以下载为 JSON。
+**[Open the web app](https://paragon-forge-d4.doujiang.chatgpt.site)** · [Python CLI](../README.md)
 
-- 精确匹配旋风斩 Push 原盘时使用 Python 预先求解的三档结果，按既有装备与技能假设显示相对伤害指数。
-- 其他方案在当前盘面内搜索连通的单点替换，保留原来的雕文、连接和方向。可用预算取决于防御目标。默认主属性 3000，可在参数设置中修改。伤害指数只反映主属性变化，两种系数为对照假设。没有找到合法增益时保留原盘。
-- 若要运行更大范围的 CP-SAT 搜索，使用上级目录的 Python 命令行工具。
+Paste a public Maxroll D4Planner or guide link, choose a goal, and select **Optimize**. Use **Before**, **After**, and **Changes** to compare boards. The interface defaults to English. Select **中文** in the top right to switch to Simplified Chinese. Your browser remembers the choice.
+
+## Run locally
+
+Use Node.js 22. From the `web` directory, run `npm ci` followed by `npm run dev`. For a production build, run `npm run build` and then `npm start`. The hosted site runs on a Vinext Worker. This directory provides a Next.js entry point using the same page, engine, and API route.
+
+## What the web app calculates
+
+The server reads public Maxroll pages and returns the Paragon data. The browser calculates changes using game data version 3.3.0.74415. Three saved examples are available if live imports fail. Export the source link, goal, nodes, and changes as JSON.
+
+- **Whirlwind Push** uses three results precomputed by the Python solver when the original boards and glyphs match. Its relative damage index assumes the reference gear and skills.
+- **Other builds** use a local search for single-node swaps that preserve connectivity, glyphs, gates, and orientation. Your goal sets the defense budget. The damage index only estimates the effect of main stat changes using two alternative coefficients. Set your current main stat in **Settings**. The default is 3,000. If no valid improvement is found, the original build stays in place.
+
+For a broader CP-SAT search, use the [Python CLI](../README.md).
