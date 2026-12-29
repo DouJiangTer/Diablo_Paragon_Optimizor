@@ -1,5 +1,7 @@
 "use client";
-import { useState, useRef } from "react";
+import english from "./enNames.json";
+import { translate } from "./translate";
+import { useState, useRef, useEffect } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -55,18 +57,21 @@ const labels: any = {
   start: "起点",
 };
 function Grid({
+  zh,
   b,
   add,
   del,
   view,
 }: {
+  zh: boolean;
   b: Board;
   add: number[];
   del: number[];
   view: number;
 }) {
+  const tr = translate(zh);
   const [zoom, Z] = useState(1),
-    [tip, T] = useState("");
+    [tip, T] = useState<number | null>(null);
   const cells = Object.keys(game.boards[b.id][1]).map(Number),
     y = new Set(b.nodes);
   const pos = (i: number) => {
@@ -78,20 +83,19 @@ function Grid({
       k = tile(b, i);
     return (
       (view === 2 && add.includes(i)
-        ? "新增 · "
+        ? tr("新增 · ")
         : view === 2 && del.includes(i)
-          ? "退回 · "
+          ? tr("退回 · ")
           : "") +
-      t / 20 +
-      " 行 " +
-      x / 20 +
-      " 列 · " +
-      labels[k[0]] +
+      (zh
+        ? `${t / 20} 行 ${x / 20} 列 · `
+        : `Row ${t / 20}, Col ${x / 20} · `) +
+      tr(labels[k[0]]) +
       " " +
       Object.entries(k[1])
         .map(
           ([q, v]) =>
-            stat[q] + " +" + (Number(q) > 12 ? Number(v) * 100 + "%" : v),
+            tr(stat[q]) + " +" + (Number(q) > 12 ? Number(v) * 100 + "%" : v),
         )
         .join(" ")
     );
@@ -99,13 +103,19 @@ function Grid({
   return (
     <div className="gridwrap">
       <div className="tools">
-        <button aria-label="缩小" onClick={() => Z(Math.max(1, zoom - 0.5))}>
+        <button
+          aria-label={tr("缩小")}
+          onClick={() => Z(Math.max(1, zoom - 0.5))}
+        >
           <Minus />
         </button>
-        <button aria-label="还原" onClick={() => Z(1)}>
+        <button aria-label={tr("还原")} onClick={() => Z(1)}>
           <RotateCcw />
         </button>
-        <button aria-label="放大" onClick={() => Z(Math.min(3, zoom + 0.5))}>
+        <button
+          aria-label={tr("放大")}
+          onClick={() => Z(Math.min(3, zoom + 0.5))}
+        >
           <Plus />
         </button>
       </div>
@@ -114,7 +124,7 @@ function Grid({
           style={{ width: zoom * 100 + "%", height: zoom * 100 + "%" }}
           viewBox="0 0 440 440"
           role="img"
-          aria-label="巅峰盘节点图"
+          aria-label={tr("巅峰盘节点图")}
         >
           {cells.map((i) =>
             [i + 1, i + 21].map((w) => {
@@ -156,8 +166,8 @@ function Grid({
               <g
                 key={i}
                 transform={"translate(" + x + " " + z + ")"}
-                onMouseEnter={() => T(desc(i))}
-                onClick={() => T(desc(i))}
+                onMouseEnter={() => T(i)}
+                onClick={() => T(i)}
                 style={{ cursor: "pointer" }}
               >
                 <title>{desc(i)}</title>
@@ -188,11 +198,34 @@ function Grid({
           })}
         </svg>
       </div>
-      <div className="tip">{tip || "选择节点查看位置和属性"}</div>
+      <div className="tip">
+        {tip !== null ? desc(tip) : tr("选择节点查看位置和属性")}
+      </div>
     </div>
   );
 }
 export default function Home() {
+  const [zh, setZh] = useState(false);
+  const tr = translate(zh);
+  const label = (id: string, fallback: string) =>
+    zh ? fallback : (english as Record<string, string>)[id] || id;
+  const glyphName = (b: Board) => label(b.glyph, glyph(b));
+  useEffect(() => {
+    try {
+      setZh(localStorage.getItem("forge-language") === "zh");
+    } catch {}
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.title = tr("巅峰盘优化器") + " · PARAGON FORGE";
+  }, [zh]);
+  function switchLanguage() {
+    setZh(!zh);
+    try {
+      localStorage.setItem("forge-language", zh ? "en" : "zh");
+    } catch {}
+  }
+
   const [url, U] = useState(demo),
     [goal, G] = useState(1),
     [base, B] = useState(3000),
@@ -326,9 +359,17 @@ export default function Home() {
             PARAGON FORGE
           </div>
           <nav>
+            <button
+              className="locale"
+              onClick={switchLanguage}
+              lang={zh ? "en" : "zh-CN"}
+              aria-label={zh ? "Switch to English" : "切换到中文"}
+            >
+              {zh ? "English" : "中文"}
+            </button>
             <button onClick={() => H(true)}>
               <BookOpen />
-              使用说明
+              {tr("使用说明")}
             </button>
             <i />
             <a
@@ -345,10 +386,10 @@ export default function Home() {
         <section className="hero">
           <div className="container">
             <div className="eyebrow">
-              DIABLO IV <span /> PARAGON OPTIMIZER
+              DIABLO IV <span /> {zh ? "PARAGON OPTIMIZER" : "BUILD TOOLS"}
             </div>
-            <h1>巅峰盘优化器</h1>
-            <p>导入 Maxroll 配装，比较伤害收益与每一个节点的变化。</p>
+            <h1>{tr("巅峰盘优化器")}</h1>
+            <p>{tr("导入 Maxroll 配装，比较伤害收益与每一个节点的变化。")}</p>
           </div>
         </section>
         <div className="container body">
@@ -360,12 +401,12 @@ export default function Home() {
               }}
             >
               <label>
-                Maxroll 配装链接
+                {tr("Maxroll 配装链接")}
                 <div className="field">
                   <Link2 />
                   <input
-                    aria-label="Maxroll 配装链接"
-                    placeholder="粘贴 Maxroll 攻略或 D4Planner 链接"
+                    aria-label={tr("Maxroll 配装链接")}
+                    placeholder={tr("粘贴 Maxroll 攻略或 D4Planner 链接")}
                     value={url}
                     disabled={busy}
                     onChange={(e) => {
@@ -378,7 +419,7 @@ export default function Home() {
                   {url && (
                     <button
                       type="button"
-                      aria-label="清空"
+                      aria-label={tr("清空")}
                       disabled={busy}
                       onClick={() => {
                         U("");
@@ -392,7 +433,7 @@ export default function Home() {
                 </div>
               </label>
               <label>
-                优化目标
+                {tr("优化目标")}
                 <div className="field select">
                   {goal === 2 ? (
                     <Swords />
@@ -403,13 +444,13 @@ export default function Home() {
                   )}
                   <select
                     disabled={busy}
-                    aria-label="优化目标"
+                    aria-label={tr("优化目标")}
                     value={goal}
                     onChange={(e) => G(+e.target.value)}
                   >
                     {goals.map((s, i) => (
-                      <option key={s} value={i}>
-                        {s}
+                      <option key={tr(s)} value={i}>
+                        {tr(s)}
                       </option>
                     ))}
                   </select>
@@ -418,12 +459,12 @@ export default function Home() {
               </label>
               <button disabled={busy} className="primary">
                 {busy ? <LoaderCircle className="spin" /> : <Flame />}
-                {busy ? "正在优化…" : "开始优化"}
+                {busy ? tr("正在优化…") : tr("开始优化")}
               </button>
             </form>
             <div className="bottom">
               <div className="examples">
-                试用示例
+                {tr("试用示例")}
                 {ex.map(([n, k]) => (
                   <button
                     key={k}
@@ -434,13 +475,13 @@ export default function Home() {
                       run(l, true);
                     }}
                   >
-                    {n}
+                    {tr(n)}
                   </button>
                 ))}
               </div>
               <button onClick={() => A(!advanced)}>
                 <Settings2 />
-                参数设置
+                {tr("参数设置")}
                 <ChevronDown className={advanced ? "flip" : ""} />
               </button>
             </div>
@@ -448,7 +489,7 @@ export default function Home() {
               <div className="advanced">
                 {profiles && (
                   <label>
-                    配装阶段
+                    {tr("配装阶段")}
                     <select
                       value={idx}
                       onChange={(e) => {
@@ -466,7 +507,7 @@ export default function Home() {
                   </label>
                 )}
                 <label>
-                  通用模型 · 当前主属性
+                  {tr("通用模型 · 当前主属性")}
                   <input
                     type="number"
                     min="1"
@@ -476,41 +517,47 @@ export default function Home() {
                   />
                 </label>
                 <span>
-                  {
+                  {tr(
                     [
                       "保留原防御加成",
                       "生命、全抗和护甲加成各最多减少 1.5 个百分点",
                       "生命、全抗和护甲加成各最多减少 3 个百分点",
-                    ][goal]
-                  }
-                  。{!profiles ? "首次导入后可切换配装阶段。" : ""}
+                    ][goal],
+                  )}
+                  {zh ? "。" : ". "}
+                  {!profiles ? tr("首次导入后可切换配装阶段。") : ""}
                 </span>
               </div>
             )}
-            {error && <p role="alert">{error} 下方保留上一次成功结果。</p>}
+            {error && (
+              <p role="alert">
+                {tr(error)} {tr("下方保留上一次成功结果。")}
+              </p>
+            )}
           </section>
           <div ref={result} className="heading">
             <div>
               <h2>
-                {names[res.p.hero]}
+                {tr(names[res.p.hero])}
                 <span> / </span>
                 {res.p.name}
               </h2>
               <small>
-                {note} · {goals[res.goal]} · {res.total} 格
+                {tr(note)} · {tr(goals[res.goal])} · {res.total}{" "}
+                {zh ? "格" : "nodes"}
               </small>
             </div>
             <button className="outline" onClick={download}>
               {saved ? <Check /> : <Download />}
-              {saved ? "已导出" : "导出方案"}
+              {saved ? tr("已导出") : tr("导出方案")}
             </button>
           </div>
           <section className="panel summary">
             <div className="gain">
               <div className="label">
                 <ChartNoAxesCombined />
-                {res.exact ? "预计伤害提升" : "主属性增伤估算"}
-                <button aria-label="估算说明" onClick={() => H(true)}>
+                {res.exact ? tr("预计伤害提升") : tr("主属性增伤估算")}
+                <button aria-label={tr("估算说明")} onClick={() => H(true)}>
                   <Info />
                 </button>
               </div>
@@ -520,15 +567,15 @@ export default function Home() {
               </strong>
               <small>
                 {res.exact
-                  ? "旋风斩 + 尘魔 · 双系数估算"
-                  : "仅计算主属性 · 基准 " + res.base}
+                  ? tr("旋风斩 + 尘魔 · 双系数估算")
+                  : tr("仅计算主属性 · 基准 ") + res.base}
               </small>
             </div>
             <div className="compare">
-              <div className="label">相对伤害指数</div>
+              <div className="label">{tr("相对伤害指数")}</div>
               {[0, res.gain].map((n, i) => (
                 <div key={i} className={"bar b" + i}>
-                  <span>{i ? "优化后" : "优化前"}</span>
+                  <span>{tr(i ? "优化后" : "优化前")}</span>
                   <div>
                     <i
                       style={{
@@ -540,21 +587,24 @@ export default function Home() {
                 </div>
               ))}
               <small>
-                {res.exact ? "InfinityTools 系数" : "备选系数"}估算为 +
-                {fmt(res.upper)}%
+                {res.exact ? tr("InfinityTools 系数") : tr("备选系数")}
+                {zh ? "估算为" : " estimate"} +{fmt(res.upper)}%
               </small>
             </div>
             <div className="stats">
-              <div className="label">属性变化</div>
+              <div className="label">{tr("属性变化")}</div>
               <div>
-                <span>{stat[res.main]}</span>
+                <span>{tr(stat[res.main])}</span>
                 <b>+{+res.points.toFixed(2)}</b>
               </div>
               {["全抗", "生命", "护甲"].map((n, i) => (
                 <div key={i}>
-                  <span>{n}加成</span>
+                  <span>
+                    {tr(n)}
+                    {zh ? "加成" : ""}
+                  </span>
                   <b className={res.cost[i] ? "cost" : "same"}>
-                    {res.cost[i] ? "−" + res.cost[i] + "%" : "不变"}
+                    {res.cost[i] ? "−" + res.cost[i] + "%" : tr("不变")}
                   </b>
                 </div>
               ))}
@@ -562,17 +612,20 @@ export default function Home() {
           </section>
           <div className="heading boards">
             <div>
-              <h2>巅峰盘对比</h2>
+              <h2>{tr("巅峰盘对比")}</h2>
               <small>
                 {res.count
-                  ? "共替换 " + res.count + " 个节点"
-                  : "当前限制下未找到收益更高的替换"}
+                  ? zh
+                    ? "共替换 " + res.count + " 个节点"
+                    : res.count +
+                      (res.count === 1 ? " node replaced" : " nodes replaced")
+                  : tr("当前限制下未找到收益更高的替换")}
               </small>
             </div>
             <div className="tabs">
               {["优化前", "优化后", "差异"].map((s, i) => (
                 <button aria-pressed={view === i} key={i} onClick={() => V(i)}>
-                  {s}
+                  {tr(s)}
                 </button>
               ))}
             </div>
@@ -589,11 +642,11 @@ export default function Home() {
                     <span>{j + 1}</span>
                   </span>
                   <span>
-                    {j === 0 ? "起始盘" : game.boards[t.id][0]}
+                    {j === 0 ? tr("起始盘") : label(t.id, game.boards[t.id][0])}
                     <small>
-                      {glyph(before[j]) === glyph(t)
-                        ? glyph(t)
-                        : glyph(before[j]) + " → " + glyph(t)}
+                      {glyphName(before[j]) === glyphName(t)
+                        ? glyphName(t)
+                        : glyphName(before[j]) + " → " + glyphName(t)}
                     </small>
                   </span>
                   <span className="counts">
@@ -605,13 +658,15 @@ export default function Home() {
             <div className="board">
               <div className="boardtop">
                 <strong>
-                  {game.boards[b.id][0]} · {glyph(b)}
+                  {label(b.id, game.boards[b.id][0])} · {glyphName(b)}
                 </strong>
                 <small>
-                  {b.nodes.length} 格 · 顺时针 {90 * b.loc[2]}°
+                  {b.nodes.length} {zh ? "格 · 顺时针" : "nodes · CW"}{" "}
+                  {90 * b.loc[2]}°
                 </small>
               </div>
               <Grid
+                zh={zh}
                 key={
                   board + ":" + view + ":" + source + ":" + res.goal + ":" + idx
                 }
@@ -621,46 +676,50 @@ export default function Home() {
                 view={view}
               />
               <div className="legend">
-                <span>已选</span>
-                <span>雕文孔</span>
+                <span>{tr("已选")}</span>
+                <span>{tr("雕文孔")}</span>
                 {view === 2 && (
                   <>
-                    <span>新增</span>
-                    <span>退回</span>
+                    <span>{tr("新增")}</span>
+                    <span>{tr("退回")}</span>
                   </>
                 )}
               </div>
             </div>
             <section className="moves">
-              <h3>改点清单</h3>
-              <small>按优化后朝向，从左上角开始计数</small>
+              <h3>{tr("改点清单")}</h3>
+              <small>{tr("按优化后朝向，从左上角开始计数")}</small>
               {[d.del, d.add].map((arr, i) => (
                 <div key={i}>
                   <h4>
-                    {i ? "新增" : "退回"} · {arr.length}
+                    {i ? tr("新增") : tr("退回")} · {arr.length}
                   </h4>
                   {arr.length === 0
-                    ? "无"
+                    ? tr("无")
                     : arr.map((k) => {
                         let n = rotate(k, after[board].loc[2]);
                         return (
                           <p key={k}>
-                            {Math.floor(n / 21) + 1} 行 {(n % 21) + 1} 列{" "}
-                            <span>{labels[tile(b, k)[0]]}</span>
+                            {zh
+                              ? `${Math.floor(n / 21) + 1} 行 ${(n % 21) + 1} 列`
+                              : `R${Math.floor(n / 21) + 1} · C${(n % 21) + 1}`}{" "}
+                            <span>{tr(labels[tile(b, k)[0]])}</span>
                           </p>
                         );
                       })}
                 </div>
               ))}
               <small>
-                盘面位置 ({after[board].loc.slice(0, 2).join(", ")}) · 旋转{" "}
-                {after[board].loc[2] * 90}°
+                {tr("盘面位置")} ({after[board].loc.slice(0, 2).join(", ")}) ·{" "}
+                {zh ? "旋转" : "Rotation"} {after[board].loc[2] * 90}°
               </small>
             </section>
           </section>
           <footer>
-            <span>PARAGON FORGE · 数据版本 3.3.0.74415</span>
-            <button onClick={() => H(true)}>模型与限制</button>
+            <span>
+              PARAGON FORGE · {zh ? "数据版本" : "Game data"} 3.3.0.74415
+            </span>
+            <button onClick={() => H(true)}>{tr("模型与限制")}</button>
           </footer>
         </div>
       </main>
@@ -668,34 +727,38 @@ export default function Home() {
         <div className="back" onClick={() => H(false)}>
           <article
             role="dialog"
-            aria-label="使用说明"
+            aria-label={tr("使用说明")}
             onClick={(e) => e.stopPropagation()}
           >
-            <button className="close" onClick={() => H(false)}>
+            <button
+              aria-label={zh ? "关闭" : "Close"}
+              className="close"
+              onClick={() => H(false)}
+            >
               <X />
             </button>
-            <h2>使用说明</h2>
+            <h2>{tr("使用说明")}</h2>
             <p>
-              粘贴公开的 Maxroll D4Planner
-              或攻略链接，选择目标后开始优化。首次导入后可在参数设置中切换阶段。支持
-              1–5 张树形连接的成型盘，每盘需要 46 级以上雕文。
+              {zh
+                ? "粘贴公开的 Maxroll D4Planner 或攻略链接，选择目标后开始优化。首次导入后可在参数设置中切换阶段。支持 1–5 张树形连接的成型盘，每盘需要 46 级以上雕文。"
+                : "Paste a public Maxroll guide or D4Planner URL and choose a goal. After import, switch profiles in Settings. Use 1–5 boards connected as a tree, each with a level 46+ glyph."}
             </p>
-            <h3>如何读伤害指数</h3>
+            <h3>{tr("如何读伤害指数")}</h3>
             <p>
-              原方案记作 100。旋风斩 Push 匹配原始盘面时，展示 Python
-              求解器预先算好的三档结果。默认双手锤、满暴、压制充能常驻、尘魔继承锤伤，两只尘魔合计一次有效命中。配装改动后准确度会下降。
+              {zh
+                ? "原方案记作 100。旋风斩 Push 匹配原始盘面时，展示 Python 求解器预先算好的三档结果。默认双手锤、满暴、压制充能常驻、尘魔继承锤伤，两只尘魔合计一次有效命中。配装改动后准确度会下降。"
+                : "The original build scores 100. For an exact Whirlwind Push board match, the three presets use precomputed Python results. They assume a two-handed mace, guaranteed critical strikes, full Overpower charge uptime, inherited mace damage and one effective hit per two Dust Devils. Gear changes can affect the estimate."}
             </p>
             <p>
-              其他配装在浏览器中搜索连通的节点替换，保留盘种、门、雕文和方向。仅估算主属性乘区变化，按
-              增加值 ÷（原主属性 + 1 ÷ 系数）计算，系数假设为 0.0008 与
-              0.001111。网页使用局部换点搜索，不会在线运行完整
-              CP-SAT。请在参数设置中填入角色面板原主属性，默认
-              3000。未模拟技能和装备触发，也不代表实测 DPS。
+              {zh
+                ? "其他配装在浏览器中搜索连通的节点替换，保留盘种、门、雕文和方向。仅估算主属性乘区变化，按 增加值 ÷（原主属性 + 1 ÷ 系数）计算，系数假设为 0.0008 与 0.001111。网页使用局部换点搜索，不会在线运行完整 CP-SAT。请在参数设置中填入角色面板原主属性，默认 3000。未模拟技能和装备触发，也不代表实测 DPS。"
+                : "Other builds use a local search for connected node swaps. Boards, gates, glyphs and rotations stay fixed. The estimate only covers your main stat. Divide the stat gain by (original stat + 1 ÷ coefficient), using 0.0008 or 0.001111. Enter your actual main stat in Settings. The default is 3,000. The browser does not run the full CP-SAT solver or simulate skill and gear triggers. This is not measured DPS."}
             </p>
-            <h3>怎么改点</h3>
+            <h3>{tr("怎么改点")}</h3>
             <p>
-              选择巅峰盘，按优化后的方向查看差异。绿色加号为新增，红色减号为退回。防御变化表示巅峰加成的百分点变化。导出
-              JSON 供复核，不会修改 Maxroll 原方案。
+              {zh
+                ? "选择巅峰盘，按优化后的方向查看差异。绿色加号为新增，红色减号为退回。防御变化表示巅峰加成的百分点变化。导出 JSON 供复核，不会修改 Maxroll 原方案。"
+                : "Select a board and follow its optimized orientation. Green plus signs mark nodes to add. Red minus signs mark nodes to remove. Defense changes are in percentage points. Exporting JSON leaves your Maxroll build untouched."}
             </p>
           </article>
         </div>
