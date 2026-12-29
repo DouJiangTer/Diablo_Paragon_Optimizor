@@ -1,5 +1,9 @@
 # Diablo IV 巅峰盘优化器
 
+**[打开网页版，无需安装](https://paragon-forge-d4.doujiang.chatgpt.site)** · [网页源码和模型范围](web/README.md)
+
+## 命令行版
+
 把 Maxroll 攻略或 D4Planner 链接交给命令行工具，选择配装阶段和能接受的属性损失，得到一张完整巅峰盘图及逐盘改点清单。无需登录。支持 Windows、macOS 和 Linux 上的 Python 命令行，开发时使用 Python 3.12。
 
 **先看看结果**　[连锁闪电法师](maps/chain-lightning.svg) · [旋风斩野蛮人 小幅让防](maps/balanced.svg) · [保留防御](maps/safe.svg) · [进攻优先](maps/attack.svg)

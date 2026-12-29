@@ -1,0 +1,705 @@
+"use client";
+import { useState, useRef } from "react";
+import {
+  BookOpen,
+  ChevronDown,
+  Link2,
+  Download,
+  ChartNoAxesCombined,
+  Info,
+  Settings2,
+  X,
+  Swords,
+  Check,
+  Shield,
+  Layers3,
+  Plus,
+  Minus,
+  RotateCcw,
+  LoaderCircle,
+  Flame,
+  ExternalLink,
+} from "lucide-react";
+import {
+  type Board,
+  game,
+  samples,
+  names,
+  goals,
+  stat,
+  rotate,
+  distance,
+  tile,
+  glyph,
+  optimize,
+} from "./engine";
+const demo = "https://maxroll.gg/d4/planner/n42m2s0u#3";
+const links: any = {
+  "whirlwind-barbarian-guide": "n42m2s0u",
+  "chain-lightning-sorcerer-guide": "ch90md06",
+  "lightning-spear-sorcerer-guide": "brbo0yn9",
+};
+const ex = [
+  ["旋风斩", "n42m2s0u"],
+  ["连锁闪电", "ch90md06"],
+  ["闪电长矛", "brbo0yn9"],
+];
+const fmt = (v: number) => v.toFixed(2);
+const labels: any = {
+  normal: "普通",
+  magic: "魔法",
+  rare: "稀有",
+  legend: "传奇",
+  gate: "连接门",
+  socket: "雕文孔",
+  start: "起点",
+};
+function Grid({
+  b,
+  add,
+  del,
+  view,
+}: {
+  b: Board;
+  add: number[];
+  del: number[];
+  view: number;
+}) {
+  const [zoom, Z] = useState(1),
+    [tip, T] = useState("");
+  const cells = Object.keys(game.boards[b.id][1]).map(Number),
+    y = new Set(b.nodes);
+  const pos = (i: number) => {
+    let n = rotate(i, b.loc[2]);
+    return [20 + 20 * (n % 21), 20 + 20 * Math.floor(n / 21)];
+  };
+  const desc = (i: number) => {
+    let [x, t] = pos(i),
+      k = tile(b, i);
+    return (
+      (view === 2 && add.includes(i)
+        ? "新增 · "
+        : view === 2 && del.includes(i)
+          ? "退回 · "
+          : "") +
+      t / 20 +
+      " 行 " +
+      x / 20 +
+      " 列 · " +
+      labels[k[0]] +
+      " " +
+      Object.entries(k[1])
+        .map(
+          ([q, v]) =>
+            stat[q] + " +" + (Number(q) > 12 ? Number(v) * 100 + "%" : v),
+        )
+        .join(" ")
+    );
+  };
+  return (
+    <div className="gridwrap">
+      <div className="tools">
+        <button aria-label="缩小" onClick={() => Z(Math.max(1, zoom - 0.5))}>
+          <Minus />
+        </button>
+        <button aria-label="还原" onClick={() => Z(1)}>
+          <RotateCcw />
+        </button>
+        <button aria-label="放大" onClick={() => Z(Math.min(3, zoom + 0.5))}>
+          <Plus />
+        </button>
+      </div>
+      <div className="scroll">
+        <svg
+          style={{ width: zoom * 100 + "%", height: zoom * 100 + "%" }}
+          viewBox="0 0 440 440"
+          role="img"
+          aria-label="巅峰盘节点图"
+        >
+          {cells.map((i) =>
+            [i + 1, i + 21].map((w) => {
+              if (!cells.includes(w) || distance(i, w) !== 1) return null;
+              const [x, z] = pos(i),
+                [a, c] = pos(w);
+              return (
+                <path
+                  key={i + "-" + w}
+                  d={"M" + x + " " + z + "L" + a + " " + c}
+                  stroke={y.has(i) && y.has(w) ? "#b48a4f" : "#3a3941"}
+                  strokeWidth={y.has(i) && y.has(w) ? 2 : 1.3}
+                />
+              );
+            }),
+          )}
+          {cells.map((i) => {
+            const [x, z] = pos(i),
+              k = tile(b, i)[0],
+              on = y.has(i),
+              a = view === 2 && add.includes(i),
+              d = view === 2 && del.includes(i),
+              c = a
+                ? "#5de2b4"
+                : d
+                  ? "#ff7768"
+                  : k === "socket"
+                    ? "#c8a2ff"
+                    : on
+                      ? "#eac181"
+                      : "#595962",
+              r =
+                a || d || k === "socket"
+                  ? 8
+                  : k === "rare" || k === "legend"
+                    ? 6
+                    : 4;
+            return (
+              <g
+                key={i}
+                transform={"translate(" + x + " " + z + ")"}
+                onMouseEnter={() => T(desc(i))}
+                onClick={() => T(desc(i))}
+                style={{ cursor: "pointer" }}
+              >
+                <title>{desc(i)}</title>
+                <circle r="10" fill="transparent" />
+                {k === "normal" || a || d ? (
+                  <circle r={r} fill={c} />
+                ) : (
+                  <rect
+                    x={-r * 0.8}
+                    y={-r * 0.8}
+                    width={r * 1.6}
+                    height={r * 1.6}
+                    transform="rotate(45)"
+                    stroke={c}
+                    strokeWidth="1.5"
+                    fill={on ? c : "#24252b"}
+                  />
+                )}
+                {(a || d) && (
+                  <path
+                    stroke="#151a1b"
+                    strokeWidth="1.9"
+                    d={a ? "M-4 0h8M0 -4v8" : "M-4 0h8"}
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="tip">{tip || "选择节点查看位置和属性"}</div>
+    </div>
+  );
+}
+export default function Home() {
+  const [url, U] = useState(demo),
+    [goal, G] = useState(1),
+    [base, B] = useState(3000),
+    [advanced, A] = useState(false),
+    [profiles, P] = useState<any>(samples.n42m2s0u),
+    [idx, I] = useState("3"),
+    [res, R] = useState(() => optimize(samples.n42m2s0u[3], 1, 3000)),
+    [busy, L] = useState(false),
+    [error, E] = useState(""),
+    [note, N] = useState("示例方案"),
+    [view, V] = useState(2),
+    [board, J] = useState(0),
+    [help, H] = useState(false),
+    [saved, S] = useState(false),
+    [source, Q] = useState(demo);
+  const result = useRef<HTMLDivElement>(null);
+  function submit(ps: any, id: string, note: string, link: string) {
+    const x = optimize(ps[id], goal, base);
+    R(x);
+    I(id);
+    N(note);
+    J(
+      Math.max(
+        0,
+        x.diff.findIndex((d) => d.add.length + d.del.length > 0),
+      ),
+    );
+    V(2);
+    Q(link);
+    S(false);
+    E("");
+    setTimeout(
+      () =>
+        result.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      60,
+    );
+  }
+  async function run(link = url, forceSample = false) {
+    E("");
+    L(true);
+    try {
+      if (base < 1 || base > 99999)
+        throw Error("请在参数设置中填写 1 到 99999 之间的主属性。");
+      let u: URL;
+      try {
+        u = new URL(link.trim());
+      } catch {
+        throw Error("请粘贴完整的 Maxroll 链接。");
+      }
+      let path = u.pathname.replace(/\/$/, "").replace(/^\/d4\//, "");
+      if (
+        u.protocol !== "https:" ||
+        !["maxroll.gg", "www.maxroll.gg"].includes(u.hostname) ||
+        !/^\/d4\/(planner|build-guides)\/[\w-]+\/?$/.test(u.pathname)
+      )
+        throw Error(
+          "请使用 maxroll.gg/d4/planner/ 或 /d4/build-guides/ 链接。",
+        );
+      const slug = path.split("/")[1],
+        sid = path.startsWith("planner") ? slug : links[slug];
+      let ps: any,
+        active = 3,
+        note = "在线导入";
+      if (!forceSample)
+        try {
+          const r = await fetch("/api/plan?path=" + encodeURIComponent(path)),
+            d: any = await r.json();
+          if (!r.ok) throw Error(d.error);
+          ps = d.profiles;
+          active = d.active;
+        } catch (e) {
+          if (!samples[sid])
+            throw Error(
+              "无法获取这套配装。请确认方案公开，或更换为 D4Planner 直链。",
+            );
+        }
+      if (!ps) {
+        ps = samples[sid];
+        note = forceSample ? "示例方案" : "离线快照 · 在线读取失败";
+      }
+      P(ps);
+      const id = String(
+        !forceSample && profiles && idx && link === source
+          ? idx
+          : u.hash.slice(1) || active,
+      );
+      const pick = ps[id] ? id : Object.keys(ps)[0];
+      I(pick);
+      if (u.hash && !ps[id])
+        throw Error("这个编号没有可用的巅峰盘，请在参数设置中选择其他阶段。");
+      submit(ps, pick, note, link);
+    } catch (e) {
+      E((e as Error).message);
+      A(true);
+    } finally {
+      L(false);
+    }
+  }
+  function download() {
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            source,
+            model: res.exact ? "Whirlwind Push" : "main attribute only",
+            ...res,
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "paragon-" + res.p.name + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    S(true);
+  }
+  const before = res.p.boards,
+    after = res.after,
+    b = view === 0 ? before[board] : after[board],
+    d = res.diff[board];
+  return (
+    <>
+      <header>
+        <div className="container nav">
+          <div className="brand">
+            <img src="/favicon.svg" width="36" height="36" alt="" />
+            PARAGON FORGE
+          </div>
+          <nav>
+            <button onClick={() => H(true)}>
+              <BookOpen />
+              使用说明
+            </button>
+            <i />
+            <a
+              href="https://github.com/DouJiangTer/Diablo_Paragon_Optimizor"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub <ExternalLink />
+            </a>
+          </nav>
+        </div>
+      </header>
+      <main>
+        <section className="hero">
+          <div className="container">
+            <div className="eyebrow">
+              DIABLO IV <span /> PARAGON OPTIMIZER
+            </div>
+            <h1>巅峰盘优化器</h1>
+            <p>导入 Maxroll 配装，比较伤害收益与每一个节点的变化。</p>
+          </div>
+        </section>
+        <div className="container body">
+          <section className="panel form">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run();
+              }}
+            >
+              <label>
+                Maxroll 配装链接
+                <div className="field">
+                  <Link2 />
+                  <input
+                    aria-label="Maxroll 配装链接"
+                    placeholder="粘贴 Maxroll 攻略或 D4Planner 链接"
+                    value={url}
+                    disabled={busy}
+                    onChange={(e) => {
+                      U(e.target.value);
+                      P(null);
+                      I("");
+                      E("");
+                    }}
+                  />
+                  {url && (
+                    <button
+                      type="button"
+                      aria-label="清空"
+                      disabled={busy}
+                      onClick={() => {
+                        U("");
+                        P(null);
+                        I("");
+                      }}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
+              </label>
+              <label>
+                优化目标
+                <div className="field select">
+                  {goal === 2 ? (
+                    <Swords />
+                  ) : goal === 0 ? (
+                    <Shield />
+                  ) : (
+                    <Layers3 />
+                  )}
+                  <select
+                    disabled={busy}
+                    aria-label="优化目标"
+                    value={goal}
+                    onChange={(e) => G(+e.target.value)}
+                  >
+                    {goals.map((s, i) => (
+                      <option key={s} value={i}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </div>
+              </label>
+              <button disabled={busy} className="primary">
+                {busy ? <LoaderCircle className="spin" /> : <Flame />}
+                {busy ? "正在优化…" : "开始优化"}
+              </button>
+            </form>
+            <div className="bottom">
+              <div className="examples">
+                试用示例
+                {ex.map(([n, k]) => (
+                  <button
+                    key={k}
+                    disabled={busy}
+                    onClick={() => {
+                      const l = "https://maxroll.gg/d4/planner/" + k + "#3";
+                      U(l);
+                      run(l, true);
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => A(!advanced)}>
+                <Settings2 />
+                参数设置
+                <ChevronDown className={advanced ? "flip" : ""} />
+              </button>
+            </div>
+            {advanced && (
+              <div className="advanced">
+                {profiles && (
+                  <label>
+                    配装阶段
+                    <select
+                      value={idx}
+                      onChange={(e) => {
+                        I(e.target.value);
+                        const link = url.split("#")[0] + "#" + e.target.value;
+                        U(link);
+                      }}
+                    >
+                      {Object.entries(profiles).map(([k, p]: any) => (
+                        <option key={k} value={k}>
+                          #{k} {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  通用模型 · 当前主属性
+                  <input
+                    type="number"
+                    min="1"
+                    max="99999"
+                    value={base}
+                    onChange={(e) => B(+e.target.value)}
+                  />
+                </label>
+                <span>
+                  {
+                    [
+                      "保留原防御加成",
+                      "生命、全抗和护甲加成各最多减少 1.5 个百分点",
+                      "生命、全抗和护甲加成各最多减少 3 个百分点",
+                    ][goal]
+                  }
+                  。{!profiles ? "首次导入后可切换配装阶段。" : ""}
+                </span>
+              </div>
+            )}
+            {error && <p role="alert">{error} 下方保留上一次成功结果。</p>}
+          </section>
+          <div ref={result} className="heading">
+            <div>
+              <h2>
+                {names[res.p.hero]}
+                <span> / </span>
+                {res.p.name}
+              </h2>
+              <small>
+                {note} · {goals[res.goal]} · {res.total} 格
+              </small>
+            </div>
+            <button className="outline" onClick={download}>
+              {saved ? <Check /> : <Download />}
+              {saved ? "已导出" : "导出方案"}
+            </button>
+          </div>
+          <section className="panel summary">
+            <div className="gain">
+              <div className="label">
+                <ChartNoAxesCombined />
+                {res.exact ? "预计伤害提升" : "主属性增伤估算"}
+                <button aria-label="估算说明" onClick={() => H(true)}>
+                  <Info />
+                </button>
+              </div>
+              <strong>
+                +{fmt(res.gain)}
+                <em>%</em>
+              </strong>
+              <small>
+                {res.exact
+                  ? "旋风斩 + 尘魔 · 双系数估算"
+                  : "仅计算主属性 · 基准 " + res.base}
+              </small>
+            </div>
+            <div className="compare">
+              <div className="label">相对伤害指数</div>
+              {[0, res.gain].map((n, i) => (
+                <div key={i} className={"bar b" + i}>
+                  <span>{i ? "优化后" : "优化前"}</span>
+                  <div>
+                    <i
+                      style={{
+                        width: (100 * (100 + n)) / (100 + res.gain) + "%",
+                      }}
+                    />
+                  </div>
+                  <b>{fmt(100 + n)}</b>
+                </div>
+              ))}
+              <small>
+                {res.exact ? "InfinityTools 系数" : "备选系数"}估算为 +
+                {fmt(res.upper)}%
+              </small>
+            </div>
+            <div className="stats">
+              <div className="label">属性变化</div>
+              <div>
+                <span>{stat[res.main]}</span>
+                <b>+{+res.points.toFixed(2)}</b>
+              </div>
+              {["全抗", "生命", "护甲"].map((n, i) => (
+                <div key={i}>
+                  <span>{n}加成</span>
+                  <b className={res.cost[i] ? "cost" : "same"}>
+                    {res.cost[i] ? "−" + res.cost[i] + "%" : "不变"}
+                  </b>
+                </div>
+              ))}
+            </div>
+          </section>
+          <div className="heading boards">
+            <div>
+              <h2>巅峰盘对比</h2>
+              <small>
+                {res.count
+                  ? "共替换 " + res.count + " 个节点"
+                  : "当前限制下未找到收益更高的替换"}
+              </small>
+            </div>
+            <div className="tabs">
+              {["优化前", "优化后", "差异"].map((s, i) => (
+                <button aria-pressed={view === i} key={i} onClick={() => V(i)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <section className="panel map">
+            <aside>
+              {after.map((t, j) => (
+                <button
+                  key={j}
+                  className={j === board ? "chosen" : ""}
+                  onClick={() => J(j)}
+                >
+                  <span className="diamond">
+                    <span>{j + 1}</span>
+                  </span>
+                  <span>
+                    {j === 0 ? "起始盘" : game.boards[t.id][0]}
+                    <small>
+                      {glyph(before[j]) === glyph(t)
+                        ? glyph(t)
+                        : glyph(before[j]) + " → " + glyph(t)}
+                    </small>
+                  </span>
+                  <span className="counts">
+                    +{res.diff[j].add.length} <em>−{res.diff[j].del.length}</em>
+                  </span>
+                </button>
+              ))}
+            </aside>
+            <div className="board">
+              <div className="boardtop">
+                <strong>
+                  {game.boards[b.id][0]} · {glyph(b)}
+                </strong>
+                <small>
+                  {b.nodes.length} 格 · 顺时针 {90 * b.loc[2]}°
+                </small>
+              </div>
+              <Grid
+                key={
+                  board + ":" + view + ":" + source + ":" + res.goal + ":" + idx
+                }
+                b={b}
+                add={d.add}
+                del={d.del}
+                view={view}
+              />
+              <div className="legend">
+                <span>已选</span>
+                <span>雕文孔</span>
+                {view === 2 && (
+                  <>
+                    <span>新增</span>
+                    <span>退回</span>
+                  </>
+                )}
+              </div>
+            </div>
+            <section className="moves">
+              <h3>改点清单</h3>
+              <small>按优化后朝向，从左上角开始计数</small>
+              {[d.del, d.add].map((arr, i) => (
+                <div key={i}>
+                  <h4>
+                    {i ? "新增" : "退回"} · {arr.length}
+                  </h4>
+                  {arr.length === 0
+                    ? "无"
+                    : arr.map((k) => {
+                        let n = rotate(k, after[board].loc[2]);
+                        return (
+                          <p key={k}>
+                            {Math.floor(n / 21) + 1} 行 {(n % 21) + 1} 列{" "}
+                            <span>{labels[tile(b, k)[0]]}</span>
+                          </p>
+                        );
+                      })}
+                </div>
+              ))}
+              <small>
+                盘面位置 ({after[board].loc.slice(0, 2).join(", ")}) · 旋转{" "}
+                {after[board].loc[2] * 90}°
+              </small>
+            </section>
+          </section>
+          <footer>
+            <span>PARAGON FORGE · 数据版本 3.3.0.74415</span>
+            <button onClick={() => H(true)}>模型与限制</button>
+          </footer>
+        </div>
+      </main>
+      {help && (
+        <div className="back" onClick={() => H(false)}>
+          <article
+            role="dialog"
+            aria-label="使用说明"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="close" onClick={() => H(false)}>
+              <X />
+            </button>
+            <h2>使用说明</h2>
+            <p>
+              粘贴公开的 Maxroll D4Planner
+              或攻略链接，选择目标后开始优化。首次导入后可在参数设置中切换阶段。支持
+              1–5 张树形连接的成型盘，每盘需要 46 级以上雕文。
+            </p>
+            <h3>如何读伤害指数</h3>
+            <p>
+              原方案记作 100。旋风斩 Push 匹配原始盘面时，展示 Python
+              求解器预先算好的三档结果。默认双手锤、满暴、压制充能常驻、尘魔继承锤伤，两只尘魔合计一次有效命中。配装改动后准确度会下降。
+            </p>
+            <p>
+              其他配装在浏览器中搜索连通的节点替换，保留盘种、门、雕文和方向。仅估算主属性乘区变化，按
+              增加值 ÷（原主属性 + 1 ÷ 系数）计算，系数假设为 0.0008 与
+              0.001111。网页使用局部换点搜索，不会在线运行完整
+              CP-SAT。请在参数设置中填入角色面板原主属性，默认
+              3000。未模拟技能和装备触发，也不代表实测 DPS。
+            </p>
+            <h3>怎么改点</h3>
+            <p>
+              选择巅峰盘，按优化后的方向查看差异。绿色加号为新增，红色减号为退回。防御变化表示巅峰加成的百分点变化。导出
+              JSON 供复核，不会修改 Maxroll 原方案。
+            </p>
+          </article>
+        </div>
+      )}
+    </>
+  );
+}
