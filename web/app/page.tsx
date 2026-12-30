@@ -1,7 +1,8 @@
 "use client";
+import { nodeDetails } from "./nodeDetails";
 import english from "./enNames.json";
 import { translate } from "./translate";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -71,34 +72,64 @@ function Grid({
 }) {
   const tr = translate(zh);
   const [zoom, Z] = useState(1),
-    [tip, T] = useState<number | null>(null);
+    [tip, T] = useState<{ i: number; anchor: SVGGElement } | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const active = tip && nodeDetails(b, tip.i, zh);
+  const selected = tip && b.nodes.includes(tip.i);
+  const state =
+    tip &&
+    (view === 2 && add.includes(tip.i)
+      ? tr("新增")
+      : view === 2 && del.includes(tip.i)
+        ? tr("退回")
+        : selected
+          ? tr("已选")
+          : zh
+            ? "未选"
+            : "Unselected");
+  useLayoutEffect(() => {
+    if (!tip || !bubble.current) return;
+    const el = bubble.current,
+      rect = tip.anchor.getBoundingClientRect();
+    const w = el.offsetWidth,
+      h = el.offsetHeight;
+    const clamp = (v: number, max: number) => Math.max(8, Math.min(v, max - 8));
+    const narrow = window.innerWidth < 620;
+    const left = narrow
+      ? rect.left + rect.width / 2 - w / 2
+      : rect.right + w + 22 <= window.innerWidth
+        ? rect.right + 14
+        : rect.left - w - 14;
+    const top = narrow
+      ? rect.top > h + 22
+        ? rect.top - h - 14
+        : rect.bottom + 14
+      : rect.top + rect.height / 2 - h / 2;
+    el.style.left = clamp(left, window.innerWidth - w) + "px";
+    el.style.top = clamp(top, window.innerHeight - h) + "px";
+    const close = () => T(null);
+    const outside = (e: Event) => {
+      if (!tip.anchor.contains(e.target as Node)) close();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [tip, zh, zoom]);
   const cells = Object.keys(game.boards[b.id][1]).map(Number),
     y = new Set(b.nodes);
   const pos = (i: number) => {
     let n = rotate(i, b.loc[2]);
     return [20 + 20 * (n % 21), 20 + 20 * Math.floor(n / 21)];
-  };
-  const desc = (i: number) => {
-    let [x, t] = pos(i),
-      k = tile(b, i);
-    return (
-      (view === 2 && add.includes(i)
-        ? tr("新增 · ")
-        : view === 2 && del.includes(i)
-          ? tr("退回 · ")
-          : "") +
-      (zh
-        ? `${t / 20} 行 ${x / 20} 列 · `
-        : `Row ${t / 20}, Col ${x / 20} · `) +
-      tr(labels[k[0]]) +
-      " " +
-      Object.entries(k[1])
-        .map(
-          ([q, v]) =>
-            tr(stat[q]) + " +" + (Number(q) > 12 ? Number(v) * 100 + "%" : v),
-        )
-        .join(" ")
-    );
   };
   return (
     <div className="gridwrap">
@@ -166,11 +197,25 @@ function Grid({
               <g
                 key={i}
                 transform={"translate(" + x + " " + z + ")"}
-                onMouseEnter={() => T(i)}
-                onClick={() => T(i)}
+                data-node={i}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== "touch")
+                    T({ i, anchor: e.currentTarget });
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== "touch") T(null);
+                }}
+                onClick={(e) => T({ i, anchor: e.currentTarget })}
                 style={{ cursor: "pointer" }}
               >
-                <title>{desc(i)}</title>
+                {tip?.i === i && (
+                  <circle
+                    r="9.5"
+                    fill="none"
+                    stroke="#fff0cb"
+                    strokeWidth="1.3"
+                  />
+                )}
                 <circle r="10" fill="transparent" />
                 {k === "normal" || a || d ? (
                   <circle r={r} fill={c} />
@@ -198,8 +243,51 @@ function Grid({
           })}
         </svg>
       </div>
+      {tip && active && (
+        <div className="node-pop" ref={bubble} role="tooltip">
+          <div className="node-meta">
+            <span>{tr(labels[tile(b, tip.i)[0]])}</span>
+            <span>{active.coord}</span>
+          </div>
+          {active.name && <strong>{active.name}</strong>}
+          {active.lines.map((v, k) => (
+            <div key={k}>{v}</div>
+          ))}
+          {active.boost && (
+            <div className="node-boost">
+              {zh ? "已计入雕文" : "Includes glyph"} · {active.boost}
+            </div>
+          )}
+          {active.bonus.length > 0 && (
+            <div className="node-extra">
+              <small>
+                {zh ? "条件奖励" : "Conditional bonus"}
+                {active.req ? " · " + active.req : ""}
+              </small>
+              {active.bonus.map((v, k) => (
+                <div key={k}>{v}</div>
+              ))}
+            </div>
+          )}
+          <div
+            className="node-state"
+            style={{
+              color:
+                state === tr("新增")
+                  ? "var(--green)"
+                  : state === tr("退回")
+                    ? "var(--red)"
+                    : undefined,
+            }}
+          >
+            {state}
+          </div>
+        </div>
+      )}
       <div className="tip">
-        {tip !== null ? desc(tip) : tr("选择节点查看位置和属性")}
+        {zh
+          ? "悬停或点按节点查看属性"
+          : "Hover over or tap a node to see its stats"}
       </div>
     </div>
   );
