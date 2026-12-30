@@ -42,6 +42,14 @@ export function rotate(i: number, r: number) {
   for (let k = 0; k < r; k++) i = (i % 21) * 21 + 20 - Math.floor(i / 21);
   return i;
 }
+export const gateDirections = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+export const gateSide = (b: Board, i: number) =>
+  [10, 230, 430, 210].indexOf(rotate(i, b.loc[2]));
 export const tile = (b: Board, i: number) =>
   game.types[game.boards[b.id][1][i]];
 export function socket(b: Board) {
@@ -89,12 +97,7 @@ function check(bs: Board[]) {
     spots.add(x + "," + y);
     for (const i of b.nodes)
       if (tile(b, i)[0] === "gate") {
-        const [dx, dy] = [
-          [0, -1],
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-        ][[10, 230, 430, 210].indexOf(rotate(i, r))];
+        const [dx, dy] = gateDirections[gateSide(b, i)];
         edges.add(x + "," + y + "|" + (x + dx) + "," + (y + dy));
       }
   }

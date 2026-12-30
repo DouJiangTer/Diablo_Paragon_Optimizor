@@ -1,4 +1,5 @@
 "use client";
+import BoardOverview from "./BoardOverview";
 import { nodeDetails } from "./nodeDetails";
 import english from "./enNames.json";
 import { translate } from "./translate";
@@ -329,6 +330,7 @@ export default function Home() {
     [help, H] = useState(false),
     [saved, S] = useState(false),
     [source, Q] = useState(demo);
+  const detail = useRef<HTMLElement>(null);
   const result = useRef<HTMLDivElement>(null);
   function submit(ps: any, id: string, note: string, link: string) {
     const x = optimize(ps[id], goal, base);
@@ -718,9 +720,25 @@ export default function Home() {
               ))}
             </div>
           </div>
-          <section className="panel map">
+          <BoardOverview
+            boards={view === 0 ? before : after}
+            selected={board}
+            zh={zh}
+            diff={view === 2 ? res.diff : undefined}
+            name={(t, j) =>
+              j === 0 ? tr("起始盘") : label(t.id, game.boards[t.id][0])
+            }
+            pick={(j) => {
+              J(j);
+              detail.current?.scrollIntoView({
+                block: "start",
+                behavior: "smooth",
+              });
+            }}
+          />
+          <section ref={detail} className="panel map">
             <aside>
-              {after.map((t, j) => (
+              {(view === 0 ? before : after).map((t, j) => (
                 <button
                   key={j}
                   className={j === board ? "chosen" : ""}
@@ -744,6 +762,9 @@ export default function Home() {
               ))}
             </aside>
             <div className="board">
+              <a className="back-overview" href="#all-boards">
+                ↑ {zh ? "全盘连接图" : "Board connections"}
+              </a>
               <div className="boardtop">
                 <strong>
                   {label(b.id, game.boards[b.id][0])} · {glyphName(b)}
