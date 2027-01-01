@@ -48,6 +48,7 @@ const ex = [
   ["连锁闪电", "ch90md06"],
   ["闪电长矛", "brbo0yn9"],
 ];
+const pct = (v: number) => Number((v * 100).toFixed(1)) + "%";
 const fmt = (v: number) => v.toFixed(2);
 const labels: any = {
   normal: "普通",
@@ -315,6 +316,7 @@ export default function Home() {
     } catch {}
   }
 
+  const [interval, setIntervalChoice] = useState<4 | 5 | 6>(4);
   const [url, U] = useState(demo),
     [goal, G] = useState(1),
     [base, B] = useState(3000),
@@ -333,7 +335,7 @@ export default function Home() {
   const detail = useRef<HTMLElement>(null);
   const result = useRef<HTMLDivElement>(null);
   function submit(ps: any, id: string, note: string, link: string) {
-    const x = optimize(ps[id], goal, base);
+    const x = optimize(ps[id], goal, base, interval);
     R(x);
     I(id);
     N(note);
@@ -420,7 +422,9 @@ export default function Home() {
         JSON.stringify(
           {
             source,
-            model: res.exact ? "Whirlwind Push" : "main attribute only",
+            model: res.exact
+              ? "Whirlwind " + res.p.name
+              : "main attribute only",
             ...res,
           },
           null,
@@ -642,6 +646,108 @@ export default function Home() {
               {saved ? tr("已导出") : tr("导出方案")}
             </button>
           </div>
+          {res.combat && (
+            <section className="panel combat">
+              <div>
+                <strong>{zh ? "战斗情景" : "Combat scenario"}</strong>
+                {res.scenario !== 8 ? (
+                  <select
+                    aria-label={zh ? "战斗情景" : "Combat scenario"}
+                    value={res.scenario}
+                    onChange={(e) => {
+                      const v = Number(e.target.value) as 4 | 5 | 6;
+                      setIntervalChoice(v);
+                      R(optimize(res.p, res.goal, res.base, v));
+                      S(false);
+                      V(2);
+                    }}
+                  >
+                    <option value={4}>
+                      {zh
+                        ? "攻略假设 · 战吼常驻"
+                        : "Guide · full War Cry uptime"}
+                    </option>
+                    <option value={5}>
+                      {zh ? "每 5 秒战吼一次" : "War Cry every 5s"}
+                    </option>
+                    <option value={6}>
+                      {zh ? "每 6 秒战吼一次" : "War Cry every 6s"}
+                    </option>
+                  </select>
+                ) : (
+                  <span>
+                    {zh
+                      ? "仅靠利用挂易伤"
+                      : "Exploit is the only Vulnerable source"}
+                  </span>
+                )}
+              </div>
+              <div>
+                <b>
+                  {zh ? "易伤" : "Vulnerable"}{" "}
+                  {pct(res.combat.before.vulnerable)} →{" "}
+                  {pct(res.combat.after.vulnerable)}
+                </b>
+                <span>
+                  {zh ? "狂暴" : "Berserking"} {pct(res.combat.after.berserk)}
+                </span>
+                <span>
+                  {zh ? "暴击" : "Critical hit"} {pct(res.combat.after.crit)}
+                </span>
+                <span>
+                  {zh ? "持有压制" : "Overpower charge"}{" "}
+                  {pct(res.combat.after.crusher_charge)}
+                </span>
+              </div>
+              <small>
+                {zh
+                  ? "同一目标持续作战，按各自情景下的原版计算。"
+                  : "Compared with the original under the same sustained single-target assumptions. "}
+                {res.after.some((b) => b.glyph === "Rare_016_Dexterity_Side")
+                  ? zh
+                    ? "已使用「利用」，每 5 秒触发 3 秒。"
+                    : "Exploit active for 3s every 5s."
+                  : zh
+                    ? "战吼提供易伤，未使用「利用」。"
+                    : "War Cry applies Vulnerable without Exploit."}
+              </small>
+              {res.scenario !== 8 && (
+                <details>
+                  <summary>
+                    {zh
+                      ? "易伤倍率会改变推荐吗？"
+                      : "How does Vulnerable damage affect the choice?"}
+                  </summary>
+                  <small>
+                    {zh
+                      ? "按参考装备估算，易伤倍率为 2.964×。若仅计基础 1.2×，同一情景下推荐"
+                      : "The reference gear estimate uses 2.964×. With only the base 1.2× multiplier, the same scenario favors "}
+                    {res.combat.baseOnly.exploit
+                      ? zh
+                        ? "使用利用"
+                        : "using Exploit"
+                      : zh
+                        ? "不带利用"
+                        : "skipping Exploit"}{" "}
+                    · +{fmt(res.combat.baseOnly.gain)}% (Maxroll)
+                  </small>
+                  {res.combat.alternatives.map((a) => (
+                    <small key={String(a.exploit)}>
+                      {a.exploit
+                        ? zh
+                          ? "带利用"
+                          : "With Exploit"
+                        : zh
+                          ? "不带利用"
+                          : "Without Exploit"}{" "}
+                      · 2.964× · {a.gains.Maxroll >= 0 ? "+" : ""}
+                      {fmt(a.gains.Maxroll)}%
+                    </small>
+                  ))}
+                </details>
+              )}
+            </section>
+          )}
           <section className="panel summary">
             <div className="gain">
               <div className="label">
@@ -855,8 +961,8 @@ export default function Home() {
             <h3>{tr("如何读伤害指数")}</h3>
             <p>
               {zh
-                ? "原方案记作 100。旋风斩 Push 匹配原始盘面时，展示 Python 求解器预先算好的三档结果。默认双手锤、满暴、压制充能常驻、尘魔继承锤伤，两只尘魔合计一次有效命中。配装改动后准确度会下降。"
-                : "The original build scores 100. For an exact Whirlwind Push board match, the three presets use precomputed Python results. They assume a two-handed mace, guaranteed critical strikes, full Overpower charge uptime, inherited mace damage and one effective hit per two Dust Devils. Gear changes can affect the estimate."}
+                ? "原方案记作 100。旋风斩 Push 和 Endgame 使用预计算路线。按近距精英、双手锤、尘魔继承锤伤、两只尘魔合计一次有效命中估算。战吼持续 4 秒，利用按持续命中且与战吼独立计算。常驻情景假设满暴、狂战士之怒和压制充能常驻。其余情景假设暴击率 90%、狂战士之怒覆盖 80%、期间持有压制的比例 50%。Endgame 假设每 8 秒战吼一次，不靠战吼挂易伤。均为情景估算。"
+                : "Each scenario compares against the same original at 100. Precomputed Whirlwind Push and Endgame routes assume a close elite, two-handed mace, inherited mace damage and one effective hit per two Dust Devils. War Cry lasts 4s. Exploit procs independently on continuous hits. Guide mode assumes full critical, Wrath and charge uptime. Other scenarios use 90% crit and 80% Wrath uptime with a charge half that time. Endgame assumes War Cry every 8s without its Vulnerable upgrade. These are estimates."}
             </p>
             <p>
               {zh

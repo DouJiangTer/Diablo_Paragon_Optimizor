@@ -354,7 +354,10 @@ def main():
     p.add_argument(
         "--preset", choices=["balanced", "safe", "attack"], default="balanced"
     )
-    p.add_argument("--charge", type=float, default=1)
+    import mechanics
+
+    mechanics.arguments(p)
+    p.add_argument("--charge", type=float)
     args = p.parse_args()
     require(__debug__, "Run without -O")
     require(
@@ -362,7 +365,7 @@ def main():
         and 0 <= args.defense_pp <= 10
         and 0 <= args.trade <= 100
         and 0 <= args.glyph_weight <= 100
-        and 0 <= args.charge <= 1,
+        and (args.charge is None or 0 <= args.charge <= 1),
         "Invalid numeric option",
     )
     data, idx = source(args.url)
@@ -411,9 +414,31 @@ def main():
         ]
         and all(b.level == 150 for b in boards)
     )
+    end = ww.load("endgame")
+    endgame = (
+        hero == "Barbarian"
+        and game["version"] == "3.3.0.74415"
+        and [b.id for b in boards] == [f"Paragon_Barb_{j:02}" for j in ww.base]
+        and original == [set(r["nodes"]) for r in end]
+        and [b.glyph for b in boards]
+        == [
+            "Rare_Str_Generic",
+            "Rare_030_Dexterity_Side",
+            "Rare_028_Strength_Main",
+            "Rare_080_Strength_Main",
+            "Rare_016_Dexterity_Side",
+        ]
+        and all(b.level == 150 for b in boards)
+    )
+    exact = (
+        (exact or endgame)
+        and profile.get("arsenal", {}).get("Barbarian_Whirlwind") == "blunt"
+        and "Barbarian_Whirlwind" in profile.get("skillBar", [])
+    )
     if args.mode == "whirlwind":
         require(
-            exact, "Specialized model requires the matching Whirlwind Push snapshot"
+            exact,
+            "Specialized model requires the matching Whirlwind Push or Endgame snapshot",
         )
     if (
         exact
@@ -423,23 +448,38 @@ def main():
         and not args.trade
         and args.glyph_weight == 1
     ):
-        preset = ww.load("examples")[args.preset]
-        rows = preset["rows"]
-        if args.seconds:
-            rows = ww.solve(preset["loss"], rows, args.seconds, args.charge)
-        ww.check(rows, preset["loss"])
-        svg = ww.diagram(rows)
+        sources = mechanics.detect(data, profile)
+        combat = mechanics.scenario(args, endgame, sources)
+        report = mechanics.optimize(combat, args.preset, args.seconds, endgame)
+        svg = ww.diagram(report["rows"])
         result.update(
             mode="whirlwind",
-            rows=rows,
-            charge=args.charge,
-            estimated_gain_pct=ww.scores(rows, args.charge),
+            sources=sources,
+            charge=combat.charge,
+            estimated_gain_pct=report["gains"],
             preset=args.preset,
+            **report,
         )
-        print("Whirlwind Push assumptions / estimated %", result["estimated_gain_pct"])
+        print(
+            "Whirlwind",
+            sources,
+            report["before"],
+            "→",
+            report["after"],
+            report["gains"],
+        )
     else:
         require(
-            args.mode != "whirlwind" and args.preset == "balanced" and args.charge == 1,
+            args.mode != "whirlwind"
+            and args.preset == "balanced"
+            and args.charge is None
+            and args.crit is None
+            and args.cry_interval is None
+            and args.wrath_uptime is None
+            and args.min_vulnerable == 0
+            and args.exploit_interval == 5
+            and args.crit_factor == mechanics.Combat.crit_factor
+            and args.vulnerable_factor == mechanics.Combat.vulnerable_factor,
             "Check mode. --preset and --charge require Whirlwind, --trade, --lock-layout and --glyph-weight require general.",
         )
         sets, locations, status, assignment = (

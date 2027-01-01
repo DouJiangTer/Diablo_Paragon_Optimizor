@@ -1154,3 +1154,41 @@ html:lang(en) .advanced input {
     margin-top: 4px;
   }
 }
+.combat {
+  padding: 16px 22px;
+  margin-bottom: 14px;
+}
+.combat > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.combat strong {
+  color: var(--gold);
+}
+.combat b {
+  color: var(--green);
+}
+.combat select {
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid #535057;
+  padding: 7px 10px;
+  background: #101115;
+}
+.combat small {
+  display: block;
+  font-size: 13px;
+}
+.combat summary {
+  margin-top: 7px;
+  font-size: 13px;
+  color: var(--gold);
+  cursor: pointer;
+}
+.combat details small {
+  margin-top: 5px;
+}

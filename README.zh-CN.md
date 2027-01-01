@@ -56,14 +56,19 @@ python paragon.py "https://maxroll.gg/d4/planner/ch90md06#3" --defense-pp 1.5 --
 
 目标是主属性增量加上加权雕文覆盖增量，同分时倾向少改点。主属性按起始盘上方节点识别。雕文覆盖按原始属性点估算，未模拟各技能伤害、装备、附加属性门槛变化和触发循环，**不能把通用评分当作 DPS 增幅**。当前支持 21×21、1 至 5 盘、树形连接、每盘有 46 级以上雕文且半径为 5 的成型方案。已在线验证野蛮人和法师，其他职业仍需更多样本。旧版、缺失节点、私有页面和其他网站可能无法导入。
 
-**旋风斩专用模式**在版本、职业、原盘点法和雕文匹配 [Push 基准](https://maxroll.gg/d4/planner/n42m2s0u#3) 时自动启用。默认假设装备、技能和战斗场景与原攻略一致，不会从装备反推伤害。可用 23 枚雕文，先对 126 组附加盘做属性上界筛查，当前防御约束下仅原盘组通过。再用 CP-SAT 搜索并做非线性复评。结果相对原始 Push。
+旋风斩专用模式识别 [Push](https://maxroll.gg/d4/planner/n42m2s0u#3) 和 [Endgame](https://maxroll.gg/d4/planner/n42m2s0u#2) 的 346 点盘面。导入时检查战吼和狂战士之怒分支、奥姆与双手锤配置。其余配装走通用模式。
 
 ```sh
 python paragon.py "https://maxroll.gg/d4/planner/n42m2s0u#3" --preset balanced --seconds 30 --out results/push
-python optimizer.py --preset attack --out results/offline
+python optimizer.py --cry-interval 6 --crit .9 --wrath-uptime .8 --charge .5 --min-vulnerable .8 --out results/gaps
+python optimizer.py --endgame --preset balanced --out results/endgame
 ```
 
-第二条可离线复算内置方案。可选 safe、balanced、attack 三档。压制充能有效覆盖率用 `--charge` 指定，范围 0 到 1，默认 1。伤害模型以 Maxroll 与 [InfinityTools](https://tools.infinitybuilds.gg/zh/damage) 参数校准，两种力量系数分别为 0.0008 和 0.001111。假设近距精英、满暴、狂暴、易伤、双手锤，每两只尘魔合计一次有效命中，尘魔继承锤伤。命中频率和覆盖率未经实战测量。两项输出来自同一模型，均为估算。
+对 126 组附加盘做属性上界筛查，当前约束下仅原盘组通过。CP-SAT 分别搜索带和不带利用的可行路线，保留愤怒的怒气回复、统帅的冷却效果和雕文门槛，候选限于 10 枚有模型支持的雕文。每个分支的全盘搜索使用 `--seconds` 秒，达到 10 秒时追加局部搜索。设为 0 则复评已保存路线。非线性评分在同一情景内与原版比较，有限时间内不保证全局最优。
+
+战吼按 4 秒计算，利用对单体每 5 秒触发 3 秒。假设持续命中且与战吼相位独立。只靠利用时必须保留它。可用 `--exploit-interval` 延长触发间隔。战吼同时触发易伤和狂暴，狂战士之怒按独立覆盖计算。`--charge` 表示狂战士之怒期间持有压制的比例，影响碾压者。Push 默认战吼每 4 秒一次、满暴、狂战士之怒和充能常驻。网页 5 秒与 6 秒情景均为暴击率 90%、狂战士之怒覆盖 80%、期间持有压制 50%。Endgame 采用相同比例，假设每 8 秒战吼且战吼不挂易伤。
+
+装备倍率是假设。参考词缀给出 `--vulnerable-factor` 取 1.2 × (1 + 1.47)，`--crit-factor` 取 1.5 × (1 + 4.5) × 1.25。可把前者改成 1.2 做敏感性测试。默认近距精英、强固、双手锤，两只尘魔合计一次有效命中，继承锤伤。Maxroll 与 [InfinityTools](https://tools.infinitybuilds.gg/zh/damage) 分别对应 0.0008 和 0.001111 的力量系数。两套计算共享其余假设，未实测触发频率或 DPS。
 
 ## 复核与贡献
 

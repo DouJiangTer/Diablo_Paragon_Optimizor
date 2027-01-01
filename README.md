@@ -64,18 +64,19 @@ Supported builds use one to five 21×21 boards connected as a tree, each with a 
 
 ### Whirlwind mode
 
-The CLI automatically selects this mode when the game version, class, original nodes, and glyphs match the [Whirlwind Push baseline](https://maxroll.gg/d4/planner/n42m2s0u#3). It assumes the guide's gear, skills, and combat conditions. It does not infer damage from imported equipment.
-
-The model considers 23 glyphs and screens 126 board combinations using upper bounds on protected stats. Only the original board set passes the current defense constraints. CP-SAT searches the remaining choices, then a nonlinear damage model evaluates the result against the original Push build.
+The specialized model recognizes the 346-point [Push](https://maxroll.gg/d4/planner/n42m2s0u#3) and [Endgame](https://maxroll.gg/d4/planner/n42m2s0u#2) boards. It checks War Cry and Wrath upgrades, the Ohm pairing and the Whirlwind weapon assignment. Other builds use general mode.
 
 ```sh
 python paragon.py "https://maxroll.gg/d4/planner/n42m2s0u#3" --preset balanced --seconds 30 --out results/push
-python optimizer.py --preset attack --out results/offline
+python optimizer.py --cry-interval 6 --crit .9 --wrath-uptime .8 --charge .5 --min-vulnerable .8 --out results/gaps
+python optimizer.py --endgame --preset balanced --out results/endgame
 ```
 
-The second command evaluates a saved preset offline. Choose `safe`, `balanced`, or `attack`. Set effective Overpower charge uptime with `--charge` from 0 to 1. The default is 1.
+Protected stat bounds leave one of 126 additional-board combinations. CP-SAT searches legal routes with and without Exploit, preserves Wrath glyph Fury recovery and Marshal cooldown effects, and checks glyph thresholds. Ten modeled glyphs are eligible. Each branch uses `--seconds` for the broad search and adds a local pass for budgets of at least 10 seconds. Zero re-evaluates saved routes. A nonlinear comparison uses the same scenario on both sides. Time-limited solutions may be suboptimal.
 
-The model uses Strength coefficients of 0.0008 and 0.001111 calibrated against Maxroll and [InfinityTools](https://tools.infinitybuilds.gg/zh/damage). Both estimates use the same assumptions, including a close Vulnerable elite, guaranteed critical strikes, Berserking, a two-handed mace, one effective hit per two Dust Devils, and Dust Devils inheriting mace damage bonuses. Hit frequency and uptime have not been measured in game.
+War Cry lasts 4s. Exploit applies for 3s per target every 5s under sustained hits with independent timing. Use `--exploit-interval` to model slower reapplication. The solver retains a sole Vulnerable source. War Cry can grant Berserking and Vulnerable together. Wrath of the Berserker has independent uptime. `--charge` is the fraction of Wrath time with an Overpower charge available for Crusher. Push defaults to full uptime and guaranteed crits. The 5s and 6s web scenarios use 90% crit, 80% Wrath uptime and 50% conditional charge availability. Endgame uses those rates and an 8s War Cry interval without the Vulnerable upgrade.
+
+The reference gear assumptions set `--vulnerable-factor` to 1.2 × (1 + 1.47) and `--crit-factor` to 1.5 × (1 + 4.5) × 1.25. Try 1.2 for the first factor to test sensitivity. The model assumes a close elite, Fortify, a two-handed mace, inherited mace damage and one effective hit per two Dust Devils. Maxroll and [InfinityTools](https://tools.infinitybuilds.gg/zh/damage) correspond to Strength coefficients of 0.0008 and 0.001111. They share the other assumptions. Proc rates and DPS have not been measured in game.
 
 ## Verification and contributions
 

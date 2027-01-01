@@ -104,7 +104,8 @@ Q = [79, 142, 483, 161, 221, 275, 390, 1041, 65, 650, 10, 11, 12]
 A = [252, 254, 288, 737, 749, 954, 969, 1106]
 
 
-def screen(loss):
+def screen(loss, reference=None):
+    reference = B if reference is None else reference
     mx = {
         j: {
             q: sum(
@@ -121,7 +122,7 @@ def screen(loss):
         for js in itertools.combinations(ids[1:], 4)
         if all(
             sum(mx[j][q] for j in (0,) + js)
-            >= B[q] - (loss if q in Q[:3] else 0) - 1e-7
+            >= reference[q] - (loss if q in Q[:3] else 0) - 1e-7
             for q in Q[:10]
         )
     ]
@@ -214,11 +215,14 @@ def scores(rows, charge=1, healthy=0.2, k=0.5, inherit=1):
     }
 
 
-def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True):
+def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True, branch=None):
     from ortools.sat.python import cp_model as cp
 
-    hs = list(gs)
-    screen(loss)
+    hs = branch.hs if branch else list(gs)
+    if branch:
+        from mechanics import conditional
+    reference = branch.reference if branch else B
+    screen(loss, reference)
     m = cp.CpModel()
     d = Counter()
     ys = defaultdict(list)
@@ -252,16 +256,17 @@ def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True):
                 m.add(b == 0)
             if i in y:
                 changes.append(1 - b)
-            for q, w in values[j, i].items():
+            raw = branch.adjust(values[j, i]) if branch else values[j, i]
+            for q, w in raw.items():
                 d[q] += round(w * 1000000) * b
             if special(j, i):
                 by = defaultdict(list)
                 for h, z in choices.items():
-                    a = calc(j, i, h)
+                    a = branch.adjust(conditional(j, i, h)) if branch else calc(j, i, h)
                     diff = tuple(
-                        (q, round((w - values[j, i][q]) * 1000000))
+                        (q, round((w - raw[q]) * 1000000))
                         for q, w in a.items()
-                        if w != values[j, i][q]
+                        if w != raw[q]
                     )
                     if diff:
                         by[diff].append(z)
@@ -305,14 +310,17 @@ def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True):
     m.add(sum(sum(x.values()) for x in xx.values()) == 346)
     for h, z in ys.items():
         m.add(sum(z) <= 1)
+    if branch:
+        branch.constrain(m, ys)
     for q in Q:
-        m.add(d[q] >= round((B[q] - (loss if q in Q[:3] else 0)) * 1e6) - 5)
+        m.add(d[q] >= round((reference[q] - (loss if q in Q[:3] else 0)) * 1e6) - 5)
     if not wide:
         m.add(sum(changes) <= 16)
     C, M, D = parts(d)
     c, mm, dd = parts(ref)
     x = 0.5 * R.K
-    w = round((R.W - c - mm) * 1e6) + C + M
+    offset = 1 + 0.75 * branch.weights[288] if branch else R.W - c - mm
+    w = round(offset * 1e6) + C + M
     tw = sum(ys["旋风"])
     extra = m.new_int_var(0, 100000000, "")
     m.add(extra <= w + D)
@@ -342,7 +350,10 @@ def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True):
         u
         + v
         + sum(
-            round(1e7 * math.log(mult(h, charge, healthy))) * sum(z)
+            round(
+                1e7 * math.log(branch.mult(h) if branch else mult(h, charge, healthy))
+            )
+            * sum(z)
             for h, z in ys.items()
         )
     )
@@ -367,6 +378,16 @@ def solve(loss, seed, secs, charge=1, healthy=0.2, wide=True):
     assert geo
     for t in rows:
         t["location"] = geo[t["j"]]
+    if branch:
+        if not branch.valid(rows):
+            raise ValueError("Invalid combat branch")
+        if (
+            branch.valid(seed)
+            and branch.combat.score(seed)["Maxroll"]
+            > branch.combat.score(rows)["Maxroll"]
+        ):
+            return seed
+        return rows
     if (
         scores(rows, charge, healthy)["Maxroll"]
         < scores(seed, charge, healthy)["Maxroll"]
@@ -392,7 +413,8 @@ def linked(j, y):
     return seen == y and (j != 0 or 283 in y)
 
 
-def check(rows, l):
+def check(rows, l, reference=None):
+    reference = B if reference is None else reference
     assert len(rows) == 5
     assert (
         len(set(t["glyph"] for t in rows)) == 5
@@ -401,7 +423,7 @@ def check(rows, l):
     a = stats(rows)
     e = set()
     for q in Q:
-        assert a[q] >= B[q] - (l if q in Q[:3] else 0) - 1e-6
+        assert a[q] >= reference[q] - (l if q in Q[:3] else 0) - 1e-6
     for j, t, o in zip(base, rows, orig):
         y = set(t["nodes"])
         assert linked(j, y) and j == t["j"] and len(y) == len(t["nodes"])
@@ -473,42 +495,41 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Whirlwind Push · 巅峰盘搜索与复核")
+    import mechanics
+
+    mechanics.arguments(parser)
+    parser.add_argument("--endgame", action="store_true")
     presets = load("examples")
     parser.add_argument("--preset", choices=presets, default="balanced")
     parser.add_argument(
-        "--charge", type=float, default=1, help="压制充能有效覆盖率 0–1"
+        "--charge", type=float, default=None, help="压制充能有效覆盖率 0–1"
     )
     parser.add_argument("--seconds", type=int, default=0, help="搜索秒数，0 只复算示例")
     parser.add_argument("--out", type=Path, help="输出文件名前缀，生成 JSON 和 SVG")
     args = parser.parse_args()
-    if not 0 <= args.charge <= 1 or args.seconds < 0:
+    if args.seconds < 0:
         parser.error("Require 0 <= charge <= 1 and seconds >= 0")
     if not __debug__:
         parser.error("Run without -O to enable validation")
     preset = presets[args.preset]
     loss = preset["loss"]
-    rows = preset["rows"]
-    check(rows, loss)
-    if args.seconds:
-        try:
-            rows = solve(loss, rows, args.seconds, args.charge)
-        except ImportError:
-            parser.error(
-                "Install OR-Tools with python -m pip install -r requirements.txt"
-            )
-    check(rows, loss)
-    score = scores(rows, args.charge)
-    a = stats(rows)
-    result = dict(
-        rows=rows,
+    try:
+        combat = mechanics.scenario(args, args.endgame)
+        result = mechanics.optimize(combat, args.preset, args.seconds, args.endgame)
+    except (ValueError, RuntimeError) as error:
+        parser.error(str(error))
+    score = result["gains"]
+    rows = result["rows"]
+    result.update(
         scores=score,
         loss=loss,
-        charge=args.charge,
+        charge=combat.charge,
         defense_pp={
-            name: round(100 * (a[q] - B[q]), 3)
+            name: round(result["delta"][q] * 100, 3)
             for name, q in zip(["resistance", "life", "armor"], Q)
         },
     )
+    print("Uptime", result["before"], "→", result["after"])
     print(" / ".join(f"{k} {v:+.3f}%" for k, v in score.items()))
     print("防御加成变化（百分点）", result["defense_pp"])
     print(" · ".join(t["glyph"] for t in rows))

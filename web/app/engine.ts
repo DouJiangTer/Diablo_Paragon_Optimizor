@@ -10,7 +10,12 @@ export type Board = {
   glyph: string;
   nodes: number[];
 };
-export type Profile = { hero: number; name: string; boards: Board[] };
+export type Profile = {
+  combat?: string;
+  hero: number;
+  name: string;
+  boards: Board[];
+};
 export const names = [
   "巫师",
   "德鲁伊",
@@ -117,13 +122,22 @@ function check(bs: Board[]) {
   )
     throw Error("暂不支持这套盘面连接。");
 }
-export function optimize(p: Profile, goal: number, base: number) {
+export function optimize(
+  p: Profile,
+  goal: number,
+  base: number,
+  interval: 4 | 5 | 6 = 4,
+) {
   const bs = p.boards;
   check(bs);
   const main = Number(Object.keys(tile(bs[0], 283)[1])[0]);
   if (!stat[main]) throw Error("无法识别主属性");
-  const initial = samples.n42m2s0u[3];
+  const endgame = bs.some((b) => b.glyph === "Rare_016_Dexterity_Side");
+  const initial = samples.n42m2s0u[endgame ? 2 : 3];
+  const scenario = endgame ? 8 : interval;
+  const sol = options[scenario][goal];
   const exact =
+    (p === initial || p.combat === (endgame ? "endgame" : "push")) &&
     p.hero === 2 &&
     bs.length === 5 &&
     bs.every((b, j) => {
@@ -141,7 +155,6 @@ export function optimize(p: Profile, goal: number, base: number) {
     upper = 0,
     points = 0;
   if (exact) {
-    const sol = [options.safe, options.balanced, options.attack][goal];
     after = sol.rows.map((t, j) => ({
       ...bs[j],
       nodes: t.nodes,
@@ -149,11 +162,12 @@ export function optimize(p: Profile, goal: number, base: number) {
       glyph: Object.keys(game.glyphs).find(
         (k) =>
           game.glyphs[k][0] === t.glyph &&
-          initial.boards.some((b: Board) => b.glyph === k),
+          (initial.boards.some((b: Board) => b.glyph === k) ||
+            k === "Rare_016_Dexterity_Side"),
       )!,
     }));
-    gain = sol.scores.Maxroll;
-    upper = sol.scores.InfinityTools;
+    gain = sol.gains.Maxroll;
+    upper = sol.gains.InfinityTools;
     points = sol.delta[9];
     cost = def.map((q) => -(sol.delta as any)[q] * 100);
   } else {
@@ -252,6 +266,16 @@ export function optimize(p: Profile, goal: number, base: number) {
     upper,
     points,
     exact,
+    scenario,
+    combat: exact
+      ? {
+          baseOnly: sol.baseOnly,
+          before: sol.before,
+          after: sol.after,
+          assumptions: sol.assumptions,
+          alternatives: sol.alternatives,
+        }
+      : null,
     diff,
     count,
     main,

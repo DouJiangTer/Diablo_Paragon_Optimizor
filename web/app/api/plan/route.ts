@@ -53,7 +53,32 @@ export async function GET(request: Request) {
       const v = p.paragon?.steps?.at(-1)?.data,
         bs = Array.isArray(v) ? v : v?.boards;
       if (!bs?.length || bs.length > 5) return;
+      const skills =
+        p.skillTree?.steps?.[p.skillTree?.position ?? 0]?.data ?? [];
+      const bar = p.skillBar ?? [];
+      const ohm = Object.values(p.items ?? {}).some((id: any) => {
+        const sockets = data.items?.[id]?.sockets ?? [];
+        return (
+          sockets.includes("Rune_Effect_Barbarian_WarCry") &&
+          sockets.some((s: string) => s.startsWith("Rune_Condition_"))
+        );
+      });
+      const ready =
+        p.class === 2 &&
+        p.arsenal?.Barbarian_Whirlwind === "blunt" &&
+        [
+          "Barbarian_WarCry",
+          "Barbarian_Whirlwind",
+          "Barbarian_WrathoftheBerserker",
+        ].every((k) => bar.includes(k)) &&
+        [399, 474, 471, 796].every((n) => skills.includes(n));
       profiles[i] = {
+        combat:
+          ready && skills.includes(706) && ohm
+            ? "push"
+            : ready && !skills.includes(706) && !ohm
+              ? "endgame"
+              : "other",
         name: String(p.name).slice(0, 70),
         hero: p.class,
         boards: bs.map((b: any) => ({
